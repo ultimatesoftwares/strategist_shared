@@ -18,7 +18,17 @@ internal static class Outbound
         return m;
     }
 
-    private static void SetS(FieldMap m, int tag, string v) => m.SetField(new StringField(tag, v));
+    /// <summary>Writes an optional string; "" is omitted (the engine decodes
+    /// a missing field back to ""). Never write empty values: the acceptor's
+    /// dictionary validation rejects `tag=` with NoTagValue — an empty
+    /// position comment used to kill every TerminalStatus carrying the
+    /// positions group, so terminals with open positions never turned
+    /// "connected" while flat ones worked.</summary>
+    private static void SetS(FieldMap m, int tag, string v)
+    {
+        if (v.Length > 0)
+            m.SetField(new StringField(tag, v));
+    }
     private static void SetI(FieldMap m, int tag, long v) => m.SetField(new StringField(tag, Numfmt.I64(v)));
     private static void SetU(FieldMap m, int tag, ulong v) => m.SetField(new StringField(tag, Numfmt.U64(v)));
     private static void SetD(FieldMap m, int tag, double v) => m.SetField(new StringField(tag, Numfmt.F64(v)));
