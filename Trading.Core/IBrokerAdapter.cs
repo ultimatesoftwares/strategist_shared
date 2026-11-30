@@ -86,15 +86,17 @@ public interface IBarHistorySource
 /// </summary>
 public interface IRejectReasonSource
 {
-    /// <summary>The stashed reason for an order's rejection, consuming it;
-    /// null when the broker gave none (or it was already taken).</summary>
-    string? TakeRejectReason(ulong orderId);
+    /// <summary>The stashed reason for an order's rejection; null when the
+    /// broker gave none. Non-consuming: the OMS (status plane) and the
+    /// durable order log both read it off the same Rejected report.</summary>
+    string? RejectReasonFor(ulong orderId);
 }
 
 /// <summary>
 /// Backing store for <see cref="IRejectReasonSource"/>. Bounded: rejects are
-/// rare, but when nothing consumes the reasons (e.g. the order log is
-/// disabled) the buffer resets rather than grow for the life of the session.
+/// rare, and reads do not consume (several consumers observe the same
+/// reason), so the buffer resets rather than grow for the life of the
+/// session.
 /// </summary>
 public sealed class RejectReasonBuffer : IRejectReasonSource
 {
@@ -109,6 +111,6 @@ public sealed class RejectReasonBuffer : IRejectReasonSource
         _reasons[orderId] = reason;
     }
 
-    public string? TakeRejectReason(ulong orderId) =>
-        _reasons.TryRemove(orderId, out var reason) ? reason : null;
+    public string? RejectReasonFor(ulong orderId) =>
+        _reasons.TryGetValue(orderId, out var reason) ? reason : null;
 }
