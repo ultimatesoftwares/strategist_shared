@@ -33,7 +33,10 @@ public sealed class JsonDocumentStore
 
     public string Directory => _dir;
 
-    /// <summary>Write through one document (temp file + atomic rename).</summary>
+    /// <summary>Write through one document (temp file flushed to disk, then
+    /// atomic rename). The flush matters: renaming before the data reaches
+    /// disk lets a crash or hard container stop leave a zero-length “.json”
+    /// where the previous version used to be.</summary>
     public void Save<T>(string id, T document)
     {
         var path = PathFor(id);
@@ -41,9 +44,17 @@ public sealed class JsonDocumentStore
         {
             System.IO.Directory.CreateDirectory(_dir);
             var temp = path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(document, JsonOptions));
+            WriteDurably(temp, JsonSerializer.Serialize(document, JsonOptions));
             File.Move(temp, path, overwrite: true);
         }
+    }
+
+    internal static void WriteDurably(string path, string contents)
+    {
+        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        using (var writer = new StreamWriter(stream, leaveOpen: true))
+            writer.Write(contents);
+        stream.Flush(flushToDisk: true);
     }
 
     public void Delete(string id)
@@ -144,7 +155,7 @@ public sealed class JsonStateFile<T> where T : class, new()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var temp = _path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(state, JsonOptions));
+            JsonDocumentStore.WriteDurably(temp, JsonSerializer.Serialize(state, JsonOptions));
             File.Move(temp, _path, overwrite: true);
         }
     }
