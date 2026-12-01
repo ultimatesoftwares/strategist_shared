@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Trading.Core;
 
@@ -18,6 +19,11 @@ public sealed class JsonDocumentStore
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
+        // Journaled documents carry computed stats that can legitimately be
+        // ±Infinity or NaN (e.g. a backtest Sortino with no down days);
+        // without this the write throws and the caller's state transition is
+        // lost, so documents must round-trip them as named literals.
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
     };
 
     private readonly string _dir;
@@ -103,6 +109,8 @@ public sealed class JsonStateFile<T> where T : class, new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
+        // Same ±Infinity/NaN tolerance as JsonDocumentStore above.
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
     };
 
     private readonly string _path;
